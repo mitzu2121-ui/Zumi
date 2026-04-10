@@ -1,0 +1,218 @@
+
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title> ♡ ｚｕｍｉ ☆ </title>
+
+<style>
+body{
+  margin:0;
+  background:#111;
+  color:white;
+  font-family:sans-serif;
+  text-align:center;
+}
+#tama{font-size:150px;margin:10px}
+button{
+  padding:10px;
+  margin:4px;
+  font-size:16px;
+  border:none;
+  border-radius:8px;
+}
+.themable{background:#666;color:white}
+.notif{background:#333;padding:6px;margin:4px}
+.full{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:200px;z-index:999;animation:fade 3s forwards}
+@keyframes fade{to{opacity:0}}
+.danger{animation:blink 1s infinite}
+@keyframes blink{50%{background:#400}}
+.dead{background:black!important}
+canvas{background:black;margin:auto}
+input{padding:6px}
+</style>
+</head>
+
+<body>
+
+<h1>🐣 Tamagochi Ultimate</h1>
+
+<div id="tama">🐣</div>
+<div id="stats"></div>
+
+<div>
+<button class="themable" onclick="act(feed,'🍞')">🍞</button>
+<button class="themable" onclick="act(play,'🎮')">🎮</button>
+<button class="themable" onclick="act(clean,'🛁')">🛁</button>
+<button class="themable" onclick="act(heal,'💉')">💉</button>
+<button class="themable" onclick="act(discipline,'💢')">💢</button>
+<button class="themable" onclick="act(pet,'💖')">🫳</button>
+</div>
+
+<h2>🎵 Musique</h2>
+<input type="file" accept="audio/mp3" onchange="playMusic(this)">
+<audio id="audio" controls></audio>
+
+<h2>🎮 Jeux</h2>
+<button onclick="showGame('snake')">Snake</button>
+<button onclick="showGame('tetris')">Tétris</button>
+
+<canvas id="snake" width="200" height="200" hidden></canvas>
+<canvas id="tetris" width="200" height="400" hidden></canvas>
+
+<h2>👤 Profil</h2>
+Nom <input id="name"><br>
+Mot de passe <input type="password"><br>
+Code ami: <b id="code"></b>
+
+<h2>🧑‍🤝‍🧑 Amis</h2>
+<button onclick="inviteBot()">Inviter BOT</button>
+<div id="friends"></div>
+
+<h2>⚙️ Réglages</h2>
+Réveil <input type="time" id="alarm"><br>
+Thème
+<select onchange="setTheme(this.value)">
+<option>🤍</option><option>💜</option><option>🩵</option>
+<option>💚</option><option>💛</option><option>❤️</option><option>🩷</option>
+</select><br>
+<button onclick="resetTama()">Reset Tamagochi</button>
+<button onclick="resetAll()">Reset Système</button>
+
+<h2>🔔 Notifications</h2>
+<div id="notifs"></div>
+
+<script>
+/* ===== MULTI ===== */
+const ch=new BroadcastChannel("tama");
+ch.onmessage=e=>e.data.type==="notif"&&addNotif(e.data.msg);
+
+/* ===== DATA ===== */
+let tama=JSON.parse(localStorage.getItem("tama"))||{
+ age:0,faim:100,bonheur:100,proprete:100,sante:100,discipline:100,dead:false
+};
+const save=()=>localStorage.setItem("tama",JSON.stringify(tama));
+
+/* ===== UI ===== */
+function anim(e){
+ let d=document.createElement("div");
+ d.className="full";d.textContent=e;document.body.append(d);
+ setTimeout(()=>d.remove(),3000);
+}
+function addNotif(t){
+ let n=document.createElement("div");
+ n.className="notif";n.textContent=t;
+ notifs.prepend(n);
+}
+
+/* ===== ACTIONS ===== */
+function act(fn,em){
+ if(tama.dead)return;
+ anim(em);fn();update();
+}
+function feed(){tama.faim+=15}
+function play(){tama.bonheur+=10}
+function clean(){tama.proprete+=15}
+function heal(){tama.sante+=15}
+function discipline(){tama.discipline+=10}
+function pet(){tama.bonheur+=5}
+
+/* ===== UPDATE ===== */
+function update(){
+ let low=[tama.faim,tama.bonheur,tama.proprete,tama.sante,tama.discipline].filter(v=>v<=10).length;
+ if(low>=2&&!tama.dead){
+  tama.dead=true;
+  document.body.classList.add("dead");
+  anim("💀");
+ }
+
+ let icon=tama.dead?"💀":"🐣";
+ if(tama.age>5)icon="🐥";
+ if(tama.age>10)icon="🐦‍🔥";
+ let h=new Date().getHours();
+ if(!tama.dead&&(h>=20||h<8))icon="💤";
+ tamaIcon=tama.dead?"💀":icon;
+
+ document.getElementById("tama").textContent=tamaIcon;
+ stats.textContent=`Âge:${tama.age.toFixed(1)} Faim:${tama.faim} Bonheur:${tama.bonheur} Propreté:${tama.proprete} Santé:${tama.sante}`;
+ save();
+}
+
+/* ===== TIME ===== */
+setInterval(()=>{
+ if(tama.dead)return;
+ tama.age+=0.02;
+ tama.faim--;tama.proprete--;tama.bonheur--;
+ update();
+},60000);
+
+/* ===== MUSIQUE ===== */
+function playMusic(i){
+ audio.src=URL.createObjectURL(i.files[0]);
+ audio.play();
+}
+
+/* ===== JEUX ===== */
+function showGame(id){
+ snake.hidden=true;tetris.hidden=true;
+ document.getElementById(id).hidden=false;
+}
+
+/* Snake */
+let sx=100,sy=100,sdx=10,sdy=0;
+const sctx=snake.getContext("2d");
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowUp"){sdx=0;sdy=-10}
+ if(e.key==="ArrowDown"){sdx=0;sdy=10}
+ if(e.key==="ArrowLeft"){sdx=-10;sdy=0}
+ if(e.key==="ArrowRight"){sdx=10;sdy=0}
+});
+setInterval(()=>{
+ if(snake.hidden)return;
+ sctx.clearRect(0,0,200,200);
+ sx+=sdx;sy+=sdy;
+ sctx.fillStyle="lime";
+ sctx.fillRect(sx,sy,10,10);
+},120);
+
+/* Tétris */
+const tctx=tetris.getContext("2d");
+let py=0;
+setInterval(()=>{
+ if(tetris.hidden)return;
+ tctx.clearRect(0,0,200,400);
+ tctx.fillStyle="cyan";
+ tctx.fillRect(80,py,40,40);
+ py+=20;
+ if(py>360){py=0;tama.bonheur+=10}
+},500);
+
+/* ===== AMIS ===== */
+function inviteBot(){
+ addNotif("Invitation BOT envoyée 🤖");
+ setTimeout(()=>{
+  friends.innerHTML=`BOT 🤖 
+  <button onclick="addNotif('💬 BOT: Salut')">💬</button>
+  <button onclick="tama.bonheur+=15;update()">🎁</button>
+  <button onclick="addNotif('😀')">😀</button>`;
+  addNotif("Invitation acceptée ✅");
+ },1500);
+}
+
+/* ===== PROFIL ===== */
+code.textContent=(name.value||"User")+"-"+Math.random().toString(36).substring(2,8).toUpperCase();
+
+/* ===== THEME ===== */
+function setTheme(c){
+ document.querySelectorAll(".themable").forEach(b=>b.style.background=c);
+}
+
+/* ===== RESET ===== */
+function resetTama(){localStorage.removeItem("tama");location.reload()}
+function resetAll(){localStorage.clear();location.reload()}
+
+update();
+</script>
+</body>
+</html>
